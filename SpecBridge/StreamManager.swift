@@ -14,8 +14,9 @@ class StreamManager: ObservableObject {
     
     private var streamSession: StreamSession?
     private var token: AnyListenerToken?
-    
-    // Reference to Twitch Manager
+
+    // Reference to streaming managers (set from ContentView)
+    var youtubeManager: YouTubeManager?
     var twitchManager: TwitchManager?
     
     private func configureAudio() {
@@ -33,12 +34,23 @@ class StreamManager: ObservableObject {
     func startStreaming() async {
         status = "Checking permissions..."
         
+        // Debug: Prüfen Sie die Verbindung zur Brille
+        let wearables = Wearables.shared
+        print("🔍 Debug: Wearables available: \(wearables)")
+        
         let currentStatus = try? await Wearables.shared.checkPermissionStatus(.camera)
+        print("🔍 Debug: Camera permission status: \(String(describing: currentStatus))")
+        
         if currentStatus != .granted {
             status = "Requesting permission..."
+            print("🔍 Debug: Requesting camera permission...")
+            
             let requestResult = try? await Wearables.shared.requestPermission(.camera)
+            print("🔍 Debug: Permission request result: \(String(describing: requestResult))")
+            
             if requestResult != .granted {
                 status = "Permission denied. Check Meta AI app."
+                print("❌ Debug: Permission denied - check Meta AI app connection")
                 return
             }
         }
@@ -48,15 +60,17 @@ class StreamManager: ObservableObject {
         
         status = "Configuring session..."
         let selector = AutoDeviceSelector(wearables: Wearables.shared)
+        print("🔍 Debug: Device selector created: \(selector)")
         
-        // Low resolution is often better for smooth live streaming latency
+        // High quality configuration - test performance!
         let config = StreamSessionConfig(
             videoCodec: .raw,
-            resolution: .low,
-            frameRate: 24
+            resolution: .high, // Maximum quality
+            frameRate: 30 // Smooth playback
         )
         
         let session = StreamSession(streamSessionConfig: config, deviceSelector: selector)
+        print("🔍 Debug: Stream session created successfully")
         self.streamSession = session
         
         // --- VIDEO HANDLING ---
@@ -68,29 +82,33 @@ class StreamManager: ObservableObject {
                     self?.status = "Streaming Live"
                     self?.isStreaming = true
                 }
+            } else {
+                print("⚠️ DEBUG: Could not create UIImage from frame")
             }
-            
-            // 2. Extract the RAW buffer for Twitch
-            // FIX: Accessed directly (no 'if let' needed for sampleBuffer)
+
+            // 2. Extract the RAW buffer for streaming platform
             let buffer = frame.sampleBuffer
-            
-            // Hand off to TwitchManager (wrapped in Task to jump threads safely)
+
+            // Send to both managers (each handles its own state)
             Task { @MainActor in
+                self?.youtubeManager?.processVideoFrame(buffer)
                 self?.twitchManager?.processVideoFrame(buffer)
             }
         }
-        
+
         status = "Starting stream..."
         await session.start()
+        print("📺 DEBUG: Stream session started, waiting for frames...")
     }
     
     func stopStreaming() async {
         status = "Stopping..."
         await streamSession?.stop()
-        
-        // Ensure Twitch stops when glasses stop
+
+        // Ensure streaming platforms stop when glasses stop
+        await youtubeManager?.stopBroadcast()
         await twitchManager?.stopBroadcast()
-        
+
         status = "Ready to Stream"
         isStreaming = false
         currentFrame = nil

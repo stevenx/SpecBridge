@@ -36,5 +36,13 @@
 	<array>
 		<string>com.meta.ar.wearable</string>
 	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>SpecBridge needs Bluetooth to connect to your Meta Ray-Ban smart glasses for video streaming.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>SpecBridge needs Bluetooth to connect to your Meta Ray-Ban smart glasses.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>SpecBridge needs microphone access to manage audio sessions during streaming.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>SpecBridge needs network access to stream video to YouTube.</string>
 </dict>
 </plist>
